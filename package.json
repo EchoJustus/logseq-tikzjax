@@ -1,21 +1,23 @@
 {
-  "name": "logseq-tikzjax-cjk",
-  "version": "1.0.0",
-  "description": "Render LaTeX and TikZ diagrams in Logseq with out-of-the-box CJK support and HD PNG export",
+  "name": "logseq-tikzjax",
+  "version": "2.0.0",
+  "description": "Render LaTeX and TikZ diagrams in Logseq with native CJK compatibility, 44 TeX packages, preamble snapshots, and 3x HD PNG export",
   "main": "dist/index.html",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit && node esbuild.config.mjs production"
   },
   "author": "EchoJustus",
-  "license": "MIT",
+  "license": "GPL-3.0-or-later",
   "logseq": {
-    "id": "logseq-tikzjax-cjk",
-    "title": "TikZJax CJK",
+    "id": "logseq-tikzjax",
+    "title": "TikZJax",
     "icon": "./icon.svg"
   },
   "dependencies": {
-    "localforage": "^1.10.0",
+    "@drgrice1/dvi2html": "0.0.7-beta4",
+    "buffer": "^6.0.3",
+    "pako": "^3.0.2",
     "@logseq/libs": "^0.0.17"
   },
   "devDependencies": {
@@ -24,6 +26,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/EchoJustus/logseq-tikzjax-cjk.git"
+    "url": "https://github.com/EchoJustus/logseq-tikzjax.git"
   }
 }

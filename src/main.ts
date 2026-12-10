@@ -5,7 +5,7 @@ import {
 	compileTikzToHtml,
 	copyTikzSvgAsPng,
 	loadTikzJaxInDocument,
-} from "@tikzjax-cjk/core";
+} from "@tikzjax/core";
 
 const COPY_BTN_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21"/><path d="m14 19 3 3v-5.5"/><path d="m17 22 3-3"/><circle cx="9" cy="9" r="2"/></svg>`;
 
@@ -14,9 +14,9 @@ const SETTINGS_SCHEMA: SettingSchemaDesc[] = [
 		key: "invertColorsInDarkMode",
 		type: "boolean",
 		default: true,
-		title: "Invert dark colors in dark mode",
+		title: "Adapt diagram colors in dark mode",
 		description:
-			"Automatically adapt black/white strokes and fills in TikZ diagrams so axes and arrows stay visible in dark mode.",
+			"Automatically adapt default black ink and white fills in TikZ diagrams so axes, arrows, and labels stay legible in dark mode.",
 	},
 ];
 
@@ -29,7 +29,7 @@ function getHostDocument(): Document | null {
 		if (window.parent && window.parent !== window && window.parent.document) {
 			return window.parent.document;
 		}
-	} catch (_e) {
+	} catch {
 		// Cross-origin restriction
 	}
 	return null;
@@ -40,10 +40,10 @@ function injectHostStyles(): void {
 	const hostDoc = getHostDocument();
 
 	if (hostDoc) {
-		const existing = hostDoc.getElementById("tikzjax-cjk-host-styles");
+		const existing = hostDoc.getElementById("tikzjax-host-styles");
 		if (!existing) {
 			const link = hostDoc.createElement("link");
-			link.id = "tikzjax-cjk-host-styles";
+			link.id = "tikzjax-host-styles";
 			link.rel = "stylesheet";
 			link.href = stylesUrl;
 			hostDoc.head.appendChild(link);
@@ -52,7 +52,7 @@ function injectHostStyles(): void {
 	}
 
 	logseq.provideStyle({
-		key: "tikzjax-cjk-import",
+		key: "tikzjax-import",
 		style: `@import url("${stylesUrl}");`,
 	});
 }
@@ -62,8 +62,9 @@ function isInvertDarkEnabled(): boolean {
 	return raw === undefined ? true : Boolean(raw);
 }
 
-function buildDiagramTemplate(slotId: string, innerSvgHtml: string): string {
-	return `<div id="tikzjax-wrap-${slotId}" class="tikzjax-cjk-container" data-tikz-slot="${slotId}">
+function buildDiagramTemplate(slotId: string, innerSvgHtml: string, invert: boolean): string {
+	const extraCls = invert ? "" : " is-preserve";
+	return `<div id="tikzjax-wrap-${slotId}" class="tikzjax-container tikzjax-cjk-container${extraCls}" data-tikz-slot="${slotId}">
 		${innerSvgHtml}
 		<button type="button" class="tikz-copy-button" title="Copy as PNG" aria-label="Copy as PNG" data-tikz-slot="${slotId}" data-on-click="copyTikzPng">${COPY_BTN_ICON}</button>
 	</div>`;
@@ -111,7 +112,6 @@ function main() {
 				) as SVGSVGElement | null;
 			}
 
-			// Offscreen fallback if host DOM isn't directly reachable
 			let tempContainer: HTMLDivElement | null = null;
 			if (!svgEl && slotId && slotSourceRegistry.has(slotId)) {
 				const html = await compileWithSettings(slotSourceRegistry.get(slotId)!);
@@ -123,7 +123,7 @@ function main() {
 			}
 
 			if (!svgEl) {
-				await logseq.UI.showMsg("TikZJax CJK: Diagram is not ready yet.", "warning");
+				await logseq.UI.showMsg("TikZJax: Diagram is not ready yet.", "warning");
 				return;
 			}
 
@@ -131,20 +131,19 @@ function main() {
 				const mode = await copyTikzSvgAsPng(svgEl);
 				await logseq.UI.showMsg(
 					mode === "clipboard"
-						? "TikZJax CJK: Copied HD PNG to clipboard"
-						: "TikZJax CJK: Downloaded HD PNG",
+						? "TikZJax: Copied HD PNG to clipboard"
+						: "TikZJax: Downloaded HD PNG",
 					"success"
 				);
 			} catch (err) {
 				const msg = err instanceof Error ? err.message : String(err);
-				await logseq.UI.showMsg(`TikZJax CJK: Copy PNG failed (${msg})`, "error");
+				await logseq.UI.showMsg(`TikZJax: Copy PNG failed (${msg})`, "error");
 			} finally {
 				tempContainer?.remove();
 			}
 		},
 	});
 
-	// 1. Fenced ```tikz code block support
 	if (logseq.Experiments?.registerFencedCodeRenderer) {
 		logseq.Experiments.registerFencedCodeRenderer("tikz", {
 			edit: true,
@@ -161,24 +160,23 @@ function main() {
 					if (hostDoc) {
 						setTimeout(() => bindDirectCopyListener(hostDoc, slotId), 0);
 					}
-					return buildDiagramTemplate(slotId, cachedSvg);
+					return buildDiagramTemplate(slotId, cachedSvg, invert);
 				}
 
 				void compileWithSettings(source).then((svgHtml) => {
 					const hostDoc = getHostDocument();
 					const mount = hostDoc?.getElementById(`tikzjax-wrap-${slotId}`);
 					if (mount && hostDoc) {
-						mount.outerHTML = buildDiagramTemplate(slotId, svgHtml);
+						mount.outerHTML = buildDiagramTemplate(slotId, svgHtml, invert);
 						bindDirectCopyListener(hostDoc, slotId);
 					}
 				});
 
-				return `<div id="tikzjax-wrap-${slotId}" class="tikzjax-cjk-container" data-tikz-slot="${slotId}" style="padding:12px;text-align:center;opacity:0.7;font-size:13px;">Compiling TikZ diagram...</div>`;
+				return `<div id="tikzjax-wrap-${slotId}" class="tikzjax-container tikzjax-cjk-container" data-tikz-slot="${slotId}" style="padding:12px;text-align:center;opacity:0.7;font-size:13px;">Compiling TikZ diagram...</div>`;
 			},
 		});
 	}
 
-	// 2. Macro {{renderer :tikz}} support
 	logseq.App.onMacroRendererSlotted(async ({ slot, payload }) => {
 		const [type] = payload.arguments;
 		if (type !== ":tikz" && type !== "tikz") return;
@@ -212,26 +210,24 @@ function main() {
 			template: `<div style="padding:10px;opacity:0.7;font-size:13px;">Compiling TikZ diagram...</div>`,
 		});
 
+		const invert = isInvertDarkEnabled();
 		const svgHtml = await compileWithSettings(source);
 		logseq.provideUI({
 			key: `tikz-${slot}`,
 			slot,
 			reset: true,
-			template: buildDiagramTemplate(slot, svgHtml),
+			template: buildDiagramTemplate(slot, svgHtml, invert),
 		});
 	});
 
-	// 3. Slash commands
-	logseq.Editor.registerSlashCommand("TikZ Diagram (CJK)", async () => {
+	logseq.Editor.registerSlashCommand("TikZ Diagram", async () => {
 		const template = [
 			"```tikz",
-			"\\begin{document}",
-			"  \\begin{tikzpicture}[>=stealth, node distance=2.8cm]",
-			"    \\node[draw, rounded corners] (a) {输入 $x(t)$};",
-			"    \\node[draw, rounded corners, right of=a] (b) {输出 $y(t)$};",
-			"    \\draw[->] (a) -- (b);",
-			"  \\end{tikzpicture}",
-			"\\end{document}",
+			"\\begin{tikzpicture}[>=stealth, node distance=3cm]",
+			"  \\node[draw, rounded corners] (输入) {输入 $x(t)$};",
+			"  \\node[draw, rounded corners, right of=输入] (输出) {输出 $y(t)$};",
+			"  \\draw[->] (输入) -- (输出);",
+			"\\end{tikzpicture}",
 			"```",
 		].join("\n");
 		await logseq.Editor.insertAtEditingCursor(template);
@@ -240,7 +236,7 @@ function main() {
 	logseq.Editor.registerSlashCommand("TikZ: Clear SVG Cache", async () => {
 		memoryRenderedCache.clear();
 		await clearCachedTikzSvgs();
-		await logseq.UI.showMsg("TikZJax CJK: Cleared cached SVGs.", "success");
+		await logseq.UI.showMsg("TikZJax: Cleared cached SVGs and preamble snapshots.", "success");
 	});
 }
 
@@ -258,13 +254,13 @@ function bindDirectCopyListener(hostDoc: Document, slotId: string): void {
 			const mode = await copyTikzSvgAsPng(svg);
 			await logseq.UI.showMsg(
 				mode === "clipboard"
-					? "TikZJax CJK: Copied HD PNG to clipboard"
-					: "TikZJax CJK: Downloaded HD PNG",
+					? "TikZJax: Copied HD PNG to clipboard"
+					: "TikZJax: Downloaded HD PNG",
 				"success"
 			);
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : String(err);
-			await logseq.UI.showMsg(`TikZJax CJK: Copy PNG failed (${msg})`, "error");
+			await logseq.UI.showMsg(`TikZJax: Copy PNG failed (${msg})`, "error");
 		}
 	});
 }
