@@ -1,0 +1,33 @@
+name: Release Logseq Plugin
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install and build
+        run: |
+          npm install
+          npm run build
+          cp README.md LICENSE dist/
+          cd dist
+          zip -r ../logseq-tikzjax-cjk-${GITHUB_REF_NAME}.zip .
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: logseq-tikzjax-cjk-${{ github.ref_name }}.zip

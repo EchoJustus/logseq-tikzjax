@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.map
+.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+*.zip
