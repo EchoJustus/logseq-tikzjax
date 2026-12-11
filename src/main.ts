@@ -18,6 +18,23 @@ const SETTINGS_SCHEMA: SettingSchemaDesc[] = [
 		description:
 			"Automatically adapt default black ink and white fills in TikZ diagrams so axes, arrows, and labels stay legible in dark mode.",
 	},
+	{
+		key: "nonWesternFontPreset",
+		type: "enum",
+		enumChoices: ["serif", "sans", "kai", "inherit"],
+		default: "serif",
+		title: "Default non-Western (CJK) font preset",
+		description:
+			"serif = 宋体·明体 (LaTeX academic default), sans = 黑体·苹方·雅黑, kai = 楷体·霞鹜文楷, inherit = Follow Logseq UI font. Applied uniformly to both SVGs and exported PNGs.",
+	},
+	{
+		key: "nonWesternFontCustom",
+		type: "string",
+		default: "",
+		title: "Custom non-Western CSS font-family (optional)",
+		description:
+			'When non-empty, overrides the preset above (e.g. "LXGW WenKai", "Source Han Serif SC", serif).',
+	},
 ];
 
 const memoryRenderedCache = new Map<string, string>();
@@ -62,6 +79,15 @@ function isInvertDarkEnabled(): boolean {
 	return raw === undefined ? true : Boolean(raw);
 }
 
+function getCjkFontSettings(): { preset: string; custom: string } {
+	const presetRaw = logseq.settings?.nonWesternFontPreset;
+	const customRaw = logseq.settings?.nonWesternFontCustom;
+	return {
+		preset: typeof presetRaw === "string" && presetRaw.trim() ? presetRaw.trim() : "serif",
+		custom: typeof customRaw === "string" ? customRaw.trim() : "",
+	};
+}
+
 function buildDiagramTemplate(slotId: string, innerSvgHtml: string, invert: boolean): string {
 	const extraCls = invert ? "" : " is-preserve";
 	return `<div id="tikzjax-wrap-${slotId}" class="tikzjax-container tikzjax-cjk-container${extraCls}" data-tikz-slot="${slotId}">
@@ -80,13 +106,16 @@ function extractTikzCodeFromBlockContent(raw: string): string {
 
 async function compileWithSettings(source: string): Promise<string> {
 	const invert = isInvertDarkEnabled();
-	const cacheKey = `${invert ? "1" : "0"}::${source}`;
+	const { preset, custom } = getCjkFontSettings();
+	const cacheKey = `${invert ? "1" : "0"}::${preset}::${custom}::${source}`;
 	const hit = memoryRenderedCache.get(cacheKey);
 	if (hit) return hit;
 
 	const html = await compileTikzToHtml(document, source, {
 		invertColorsInDarkMode: invert,
 		darkModeBgCss: "var(--ls-primary-background-color)",
+		cjkFontFamily: preset,
+		cjkFontCustom: custom,
 	});
 
 	if (html && html.includes("<svg")) {
@@ -153,7 +182,8 @@ function main() {
 				slotSourceRegistry.set(slotId, source);
 
 				const invert = isInvertDarkEnabled();
-				const cacheKey = `${invert ? "1" : "0"}::${source}`;
+				const { preset, custom } = getCjkFontSettings();
+				const cacheKey = `${invert ? "1" : "0"}::${preset}::${custom}::${source}`;
 				const cachedSvg = memoryRenderedCache.get(cacheKey);
 				if (cachedSvg) {
 					const hostDoc = getHostDocument();

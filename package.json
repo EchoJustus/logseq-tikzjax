@@ -1,6 +1,6 @@
 {
   "name": "logseq-tikzjax",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Render LaTeX and TikZ diagrams in Logseq with native CJK compatibility, 44 TeX packages, preamble snapshots, and 3x HD PNG export",
   "main": "dist/index.html",
   "scripts": {
